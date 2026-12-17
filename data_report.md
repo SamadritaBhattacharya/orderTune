@@ -2,7 +2,26 @@
 
 > **Note:** `tools.py` and `conversations.jsonl` were NOT provided with the assignment PDF. This report was produced on a **synthetic stand-in dataset** (`make_data.py`) and a stand-in `tools.py`, built from the PDF description. Counts below describe that synthetic data, not the reviewer's real file. Re-run `python validate.py` on the real files to refresh it.
 
-## Funnel (rows remaining after each check, in order)
+## (a) Independent counts: rows each check flags on the raw file
+
+Each check run on every raw row on its own (checks 3-5 only on rows with a usable tool call), so one row can appear under several reasons.
+
+| reason | rows | decision |
+|---|---|---|
+| bad_args | 26 | drop: missing or extra arguments (e.g. no summary) |
+| bad_tool_name | 24 | drop: made-up tool (e.g. check_order) |
+| broken_json | 21 | drop: tool call is not valid JSON, cannot guess the intent |
+| exact_dup | 41 | drop: identical conversation, keep first id |
+| id_conflict | 6 | drop all: same id but different content, cannot tell which is right |
+| near_dup | 64 | drop: near-identical customer message, keep first id |
+| tool_mismatch | 74 | drop: recorded result differs from tools.py (invented data); reply was written from it |
+| ungrounded_reply | 63 | drop: reply disagrees with tool result (status / date / ticket id) |
+| wrong_order_id | 16 | drop: order id in the call is not the one the customer wrote |
+| wrong_tool | 48 | drop: label is wrong (order id in message -> lookup_order, else create_ticket) |
+
+PII in the raw file: emails 38, phones 53, cards 27 -> masked, not dropped.
+
+## (b) Sequential funnel (rows remaining after each check, in order)
 
 A row is counted at the first check it fails (a row with two problems appears once).
 
@@ -39,7 +58,7 @@ Repaired (kept): 31 tool calls (`orderId` -> `order_id`, category lowercased/str
 | **total** | 521 | 64 | 64 |
 
 - Imbalance: 83% of clean rows are lookup_order. Not rebalanced by deleting data; splits are stratified and eval reports per-tool metrics.
-- Id overlap between splits: 0. Near-duplicate pairs across splits (same order ids, text similarity >= 90): 0.
+- Id overlap between splits: 0. Near-duplicate pairs across splits (same order ids, text similarity >= 90): 0. **Max similarity between any test/val row and any train row: 89 (threshold 90).**
 - Frozen test sha256: `f11f2e1e1e5a3d042d152e39fcd0c14a19f21ae4fe5ea62387dcf13d0eb8ec0e`
 - `data/raw_train.jsonl`: 848 raw rows (unvalidated) with val/test ids and their near-duplicates removed, for the raw-vs-clean comparison.
 

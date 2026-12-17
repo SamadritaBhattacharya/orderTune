@@ -4,6 +4,8 @@ import argparse
 import hashlib
 import json
 import platform
+import subprocess
+import sys
 
 import torch
 import transformers
@@ -83,7 +85,9 @@ def main():
             "val_file": a.val, "examples_train": len(train), "examples_skipped": skipped, "best_checkpoint": trainer.state.best_model_checkpoint,
             "best_eval_loss": trainer.state.best_metric, "lora": lora.to_dict(), "training_args": args.to_dict(),
             "versions": {"python": platform.python_version(), "torch": torch.__version__, "transformers": transformers.__version__,
-                         "peft": __import__("peft").__version__}}
+                         "peft": __import__("peft").__version__},
+            "pip_freeze": [l for l in subprocess.run([sys.executable, "-m", "pip", "freeze"], capture_output=True, text=True).stdout.splitlines()
+                           if l.split("==")[0].lower() in ("torch", "transformers", "peft", "trl", "bitsandbytes", "accelerate", "rapidfuzz")]}
     json.dump(info, open(a.out + "/run_info.json", "w"), indent=1, default=str)
     print("best checkpoint:", info["best_checkpoint"], "eval_loss:", info["best_eval_loss"])
 

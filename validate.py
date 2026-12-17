@@ -34,7 +34,9 @@ DECISION = {
 
 # ---------- row checks: return a reason string if the row must be dropped ----------
 def structure(r):
-    m = r.get("messages") if isinstance(r, dict) else None
+    if not isinstance(r, dict):
+        return "bad_structure"
+    m = r.get("messages")
     if not isinstance(r.get("id"), str) or not isinstance(m, list) or len(m) != 4 or not all(isinstance(x, dict) for x in m):
         return "bad_structure"
     if [x.get("role") for x in m] != ROLES or "tool_call" not in m[1]:
@@ -115,7 +117,8 @@ def mask_row(r):
     before = json.dumps(r)
     r["messages"][0]["content"] = mask(r["messages"][0]["content"])
     c = r["messages"][1]["tool_call"]
-    c["arguments"] = {k: mask(v) if isinstance(v, str) else v for k, v in c["arguments"].items()}
+    if isinstance(c, dict) and isinstance(c.get("arguments"), dict):   # raw rows in the independent pass may be broken
+        c["arguments"] = {k: mask(v) if isinstance(v, str) else v for k, v in c["arguments"].items()}
     if json.dumps(r) != before:
         pii_count["rows_changed"] += 1
 
@@ -206,6 +209,32 @@ def main():
         funnel.append((name, len(rows), why, len(kept)))
         return kept
 
+    # (a) independent counts: every check run on every raw row, whatever else is wrong with it
+    indep, valid = collections.Counter(), []
+    for r in copy.deepcopy(raw):
+        why = structure(r)
+        if why:
+            indep[why] += 1
+            continue
+        valid.append(r)
+        why = tool_call(r)
+        if why:
+            indep[why] += 1
+            continue                                   # later checks need a usable call
+        for fn in (real_result, right_tool, grounded_reply):
+            if (why := fn(r)):
+                indep[why] += 1
+    raw_ids = collections.defaultdict(set)
+    for r in valid:
+        raw_ids[r["id"]].add(json.dumps(r["messages"], sort_keys=True))
+    indep["id_conflict"] = sum(1 for r in valid if len(raw_ids[r["id"]]) > 1)
+    for r in valid:
+        mask_row(r)
+    indep.update(dedupe(valid)[1])
+    pii_raw = collections.Counter(pii_count)
+    pii_count.clear(), repaired.clear()                # the funnel run below counts again, on surviving rows only
+
+    # (b) sequential funnel
     rows = step("1 structure", lambda r: structure(r), rows)
     ids = collections.defaultdict(set)
     for r in rows:
@@ -239,8 +268,11 @@ def main():
     # proof of no overlap (ids + near-duplicate text)
     id_overlap = (set(r["id"] for r in train) & set(r["id"] for r in test)) | (set(r["id"] for r in train) & set(r["id"] for r in val)) \
         | (set(r["id"] for r in val) & set(r["id"] for r in test))
-    sim_pairs = [(a["id"], b["id"]) for a, b in [(a, b) for a in test for b in train + val] + [(a, b) for a in val for b in train]
-                 if near(utext(a), utext(b))]
+    def sim(a, b):   # 0 unless same order ids (different ids = different orders)
+        return fuzz.ratio(norm(utext(a)), norm(utext(b))) if sorted(set(ORD_RE.findall(utext(a)))) == sorted(set(ORD_RE.findall(utext(b)))) else 0
+    pairs = [(sim(a, b), a["id"], b["id"]) for a, b in [(a, b) for a in test for b in train + val] + [(a, b) for a in val for b in train]]
+    max_sim = max(p[0] for p in pairs)
+    sim_pairs = [p for p in pairs if p[0] >= SIM]
     if id_overlap:
         hard.append(f"id overlap between splits: {sorted(id_overlap)[:5]}")
     if sim_pairs:
@@ -270,8 +302,13 @@ def main():
          "> **Note:** `tools.py` and `conversations.jsonl` were NOT provided with the assignment PDF. This report was produced on a "
          "**synthetic stand-in dataset** (`make_data.py`) and a stand-in `tools.py`, built from the PDF description. "
          "Counts below describe that synthetic data, not the reviewer's real file. Re-run `python validate.py` on the real files to refresh it.", "",
-         "## Funnel (rows remaining after each check, in order)", "",
-         "A row is counted at the first check it fails (a row with two problems appears once).", "",
+         "## (a) Independent counts: rows each check flags on the raw file", "",
+         "Each check run on every raw row on its own (checks 3-5 only on rows with a usable tool call), so one row can appear under several reasons.", "",
+         "| reason | rows | decision |", "|---|---|---|"]
+    L += [f"| {k} | {v} | {DECISION.get(k, 'drop')} |" for k, v in sorted(indep.items()) if v]
+    L += ["", f"PII in the raw file: emails {pii_raw['EMAIL']}, phones {pii_raw['PHONE']}, cards {pii_raw['CARD']} -> masked, not dropped.", "",
+          "## (b) Sequential funnel (rows remaining after each check, in order)", "",
+          "A row is counted at the first check it fails (a row with two problems appears once).", "",
          "| check | before | dropped | after | reasons -> decision |", "|---|---|---|---|---|"]
     for name, before, why, after in funnel:
         reasons = "<br>".join(f"{k}: {v} -> {DECISION.get(k, 'drop')}" for k, v in why.items()) or "-"
@@ -289,7 +326,8 @@ def main():
     L.append(f"| **total** | {len(train)} | {len(val)} | {len(test)} |")
     lookup_share = sum(stratum(r) == "lookup_order" for r in clean) / len(clean)
     L += ["", f"- Imbalance: {lookup_share:.0%} of clean rows are lookup_order. Not rebalanced by deleting data; splits are stratified and eval reports per-tool metrics.",
-          f"- Id overlap between splits: {len(id_overlap)}. Near-duplicate pairs across splits (same order ids, text similarity >= {SIM}): {len(sim_pairs)}.",
+          f"- Id overlap between splits: {len(id_overlap)}. Near-duplicate pairs across splits (same order ids, text similarity >= {SIM}): {len(sim_pairs)}. "
+          f"**Max similarity between any test/val row and any train row: {max_sim:.0f} (threshold {SIM}).**",
           f"- Frozen test sha256: `{test_sha}`",
           f"- `data/raw_train.jsonl`: {len(raw_train)} raw rows (unvalidated) with val/test ids and their near-duplicates removed, for the raw-vs-clean comparison.", "",
           "## Limits", "- Grounding check is rule based (status word, item, date in any format, ticket id). It can miss subtle paraphrase errors; "

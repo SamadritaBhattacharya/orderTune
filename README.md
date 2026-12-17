@@ -30,6 +30,7 @@ python eval.py --table                                                    # resu
   3 epochs, **no settings changed from the brief** (only dropout 0.05 added); best checkpoint by validation loss;
   saves `run_info.json` (seed, versions, train-file sha256, config) and `log_history.json` next to the adapter.
 - `eval.py`: valid call / tool / argument / grounded-reply rates, overall and per tool, greedy decoding, live tool results.
+- `test_checks.py`: hand-made good/bad examples for the grounding, schema and PII checkers (`python test_checks.py`).
 - Test split is frozen: its sha256 is in `data/test.sha256`; `validate.py` fails if it changes.
 - The raw model trains on `data/raw_train.jsonl` (unvalidated rows, minus val/test ids and their near-duplicates) so the comparison is fair.
 
