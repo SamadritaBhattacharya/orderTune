@@ -1,6 +1,6 @@
 """Part 2: LoRA fine-tune Qwen2.5-3B-Instruct (4-bit). Loss only on the agent's tool call and reply.
 Usage: python train.py --train data/train.jsonl --val data/val.jsonl --out adapters/clean"""
-import argparse
+import inspect, argparse
 import hashlib
 import json
 import platform
@@ -71,8 +71,10 @@ def main():
                 "attention_mask": torch.tensor([[1] * len(x["input_ids"]) + [0] * (n - len(x["input_ids"])) for x in batch]),
                 "labels": torch.tensor([x["labels"] + [-100] * (n - len(x["labels"])) for x in batch])}
 
+    # same 3% warmup on old and new transformers (v5 removed warmup_ratio; a float warmup_steps is the ratio)
+    WARMUP = {"warmup_ratio": 0.03} if "warmup_ratio" in inspect.signature(TrainingArguments.__init__).parameters else {"warmup_steps": 0.03}
     args = TrainingArguments(
-        output_dir=a.out + "/checkpoints", num_train_epochs=3, learning_rate=2e-4, lr_scheduler_type="cosine", warmup_ratio=0.03,
+        output_dir=a.out + "/checkpoints", num_train_epochs=3, learning_rate=2e-4, lr_scheduler_type="cosine", **WARMUP,
         per_device_train_batch_size=4, gradient_accumulation_steps=4, per_device_eval_batch_size=4, fp16=True,
         logging_steps=5, eval_strategy="steps", eval_steps=10, save_strategy="steps", save_steps=10, save_total_limit=2,
         load_best_model_at_end=True, metric_for_best_model="eval_loss", greater_is_better=False,

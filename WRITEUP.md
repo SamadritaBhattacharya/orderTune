@@ -26,6 +26,14 @@
 
 Limit: the grounding check is regex based and can miss paraphrase errors; an LLM judge would be the next step.
 
+## Pipeline issues found on the first Colab run, and fixes
+| # | symptom | cause | fix |
+|---|---|---|---|
+| 1 | `validate.py` hard-failed: "frozen test split changed", though the data was identical | `.jsonl` was written in text mode: Windows gives CRLF, Linux gives LF, and `test.sha256` was a hash of CRLF bytes | write with `newline="\n"` and regenerate the hash (commit 0f6dec4). The frozen-test check caught it; the test rows did not change |
+| 2 | `train.py` crashed: `TrainingArguments got an unexpected keyword argument 'warmup_ratio'` | Colab installed transformers 5.x, which removed `warmup_ratio` (a float `warmup_steps` now means the ratio) | pick the argument from the installed signature; same 3% warmup, so the training settings are unchanged |
+
+Both were environment differences (OS line endings, library version), not data or modelling errors. The dependency versions used for each run are saved in `run_info.json`.
+
 ## Failure review (20 cases)
 Bucket each: format / wrong tool / wrong argument / wrong category / hallucinated reply / label ambiguity -> does better data fix it?
 

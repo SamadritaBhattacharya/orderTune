@@ -24,6 +24,10 @@ python eval.py --data data/test.jsonl --name clean --adapter adapters/clean
 python eval.py --table                                                    # results table; per-row outputs in results/*_rows.jsonl
 ```
 
+## Environment notes
+- Line endings: data files are written with LF on every OS, so the frozen test hash (`data/test.sha256`) is the same on Windows and Linux.
+- Libraries are not pinned. `train.py` works on transformers 4.x and 5.x (the 3% warmup argument is chosen at runtime). Versions used are recorded in each adapter's `run_info.json`.
+
 ## Files
 - `validate.py`: 8 checks, repair only deterministic things, drop the rest with a reason code, report funnel + decisions.
 - `train.py`: `build_prompt` (in `common.py`) is shared with `eval.py`; loss masked to tool call + reply; LoRA r=16 alpha=32 lr=2e-4,
