@@ -11,9 +11,20 @@
 | trained on clean | | | | | | |
 (`python eval.py --table` prints this.)
 
-## Data problems found (from data_report.md)
-Broken JSON / made-up tool, wrong args (repaired vs dropped), invented tool results, wrong tool / wrong order id,
-replies contradicting the tool, duplicates (incl. ones that disagree on the call), PII, 75%+ lookup_order imbalance. Counts: see report.
+## Data problems found (988 raw rows -> 649 clean; counts are from the synthetic stand-in, see data_report.md)
+| problem | rows | decision |
+|---|---|---|
+| same id, different content | 6 | dropped (cannot tell which is right) |
+| broken JSON / made-up tool (`check_order`) | 21 + 24 | dropped |
+| wrong or extra arguments | 26 dropped, 31 repaired (`orderId`, `Billing` casing) | only deterministic fixes repaired |
+| tool result differs from tools.py (invented data) | 74 | dropped |
+| wrong tool / order id differs from the message | 48 + 16 | dropped |
+| reply contradicts tool result (date / status / ticket id) | 62 | dropped by the rule-based grounding check |
+| exact + near duplicates | 62 (5 pairs disagree on the call = label noise) | one kept per cluster |
+| PII in messages / summaries | 38 emails, 53 phones, 27 cards | masked, not dropped |
+| imbalance | 83% lookup_order | not rebalanced; stratified splits + per-tool metrics |
+
+Limit: the grounding check is regex based and can miss paraphrase errors; an LLM judge would be the next step.
 
 ## Failure review (20 cases)
 Bucket each: format / wrong tool / wrong argument / wrong category / hallucinated reply / label ambiguity -> does better data fix it?
