@@ -59,7 +59,7 @@ Repaired (kept): 31 tool calls (`orderId` -> `order_id`, category lowercased/str
 
 - Imbalance: 83% of clean rows are lookup_order. Not rebalanced by deleting data; splits are stratified and eval reports per-tool metrics.
 - Id overlap between splits: 0. Near-duplicate pairs across splits (same order ids, text similarity >= 90): 0. **Max similarity between any test/val row and any train row: 89 (threshold 90).**
-- Frozen test sha256: `f11f2e1e1e5a3d042d152e39fcd0c14a19f21ae4fe5ea62387dcf13d0eb8ec0e`
+- Frozen test sha256: `393ca22cb1905bc307aa4e64dd955424f0731023c49c07b37908c0bbc9e4871b`
 - `data/raw_train.jsonl`: 848 raw rows (unvalidated) with val/test ids and their near-duplicates removed, for the raw-vs-clean comparison.
 
 ## Limits

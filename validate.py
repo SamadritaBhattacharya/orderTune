@@ -175,7 +175,7 @@ def sha(path):
 
 
 def write(path, rows):
-    with open(path, "w", encoding="utf-8") as f:
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
         for r in rows:
             f.write(json.dumps(r) + "\n")
 
@@ -336,7 +336,7 @@ def main():
           "- Wrong tool / wrong order id rows are dropped, not fixed, because the recorded result and reply were built for the wrong call."]
     if hard:
         L += ["", "## HARD FAILURES"] + [f"- {h}" for h in hard]
-    open("data_report.md", "w", encoding="utf-8").write("\n".join(L) + "\n")
+    open("data_report.md", "w", encoding="utf-8", newline="\n").write("\n".join(L) + "\n")
     print("\n".join(L[:30]))
     if hard:
         print("HARD FAIL:", *hard, sep="\n  ")
