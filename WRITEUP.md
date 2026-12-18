@@ -1,5 +1,7 @@
 # One-page write-up
 
+**Summary.** Fine-tuning takes the zero-shot baseline from 76.6% to 100% grounded replies and from 93.8% to 100% valid tool calls on the frozen test split. The data-cleaning step (988 -> 649 rows) found real planted problems, but this test cannot show that it improves the model: raw 100% vs clean 98.4% is one row. All numbers are on a synthetic stand-in dataset.
+
 **Setup.** Qwen2.5-3B-Instruct, 4-bit LoRA (r16, alpha32, lr 2e-4, 3 epochs, seed 42, best checkpoint by val loss).
 **Caveat:** `tools.py` and `conversations.jsonl` were not provided, so everything here was built on a synthetic stand-in; re-run on the real files.
 
@@ -47,5 +49,9 @@ Both were environment differences (OS line endings, library version), not data o
 
 Pattern: no wrong-tool, wrong-order-id or hallucinated-reply failures after fine-tuning. The only residual error is the `bug` vs `other` boundary on short create_ticket messages, the same confusion the baseline had.
 
-## Next
-More hard create_ticket examples; LLM judge for grounding; ambiguous and multi-id messages; retry-then-fallback to `create_ticket/other`; larger model.
+## Next (in order of value)
+1. **Run on the real `tools.py` / `conversations.jsonl`.** Everything here is on stand-in data; this is the first thing to redo.
+2. **Make the raw-vs-clean comparison able to separate the two.** A larger and harder test set, 3+ seeds per arm, and a noise-injection sweep (0%, 10%, 30% bad rows) to see where raw starts to lose.
+3. **Fix the one residual error type:** more `bug` vs `other` create_ticket examples, plus an explicit category guide in the prompt.
+4. **Stronger grounding check:** an LLM judge for paraphrased replies (the current check is regex based).
+5. **Harder cases:** ambiguous and multi-order-id messages, retry-then-fallback to `create_ticket/other`, and a larger model.
