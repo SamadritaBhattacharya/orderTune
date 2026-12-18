@@ -1,0 +1,28 @@
+{
+ "name": "baseline",
+ "data": "data/val.jsonl",
+ "adapter": null,
+ "overall": {
+  "n": 64,
+  "valid": 0.921875,
+  "tool_ok": 0.921875,
+  "arg_ok": 0.921875,
+  "grounded": 0.75
+ },
+ "per_tool": {
+  "lookup_order": {
+   "n": 54,
+   "valid": 1.0,
+   "tool_ok": 1.0,
+   "arg_ok": 1.0,
+   "grounded": 0.7962962962962963
+  },
+  "create_ticket": {
+   "n": 10,
+   "valid": 0.5,
+   "tool_ok": 0.5,
+   "arg_ok": 0.5,
+   "grounded": 0.5
+  }
+ }
+}
