@@ -2,7 +2,7 @@
 
 **Summary.** Fine-tuning takes the zero-shot baseline from 76.6% to 100% grounded replies and from 93.8% to 100% valid tool calls on the frozen test split. The data-cleaning step (988 -> 649 rows) found real planted problems, but this test cannot show that it improves the model: raw 100% vs clean 98.4% is one row. All numbers are on a synthetic stand-in dataset.
 
-**Setup.** Qwen2.5-3B-Instruct, 4-bit LoRA (r16, alpha32, lr 2e-4, 3 epochs, seed 42, best checkpoint by val loss).
+**Setup.** Qwen2.5-3B-Instruct, 4-bit LoRA (r16, alpha32, lr 2e-4, 3 epochs, seed 42, best checkpoint by val loss). Only `lora_dropout=0.05` (the library default is 0). Reason: the training sets are small (521 clean / 827 raw rows, 3 epochs), so a little regularisation guards against overfitting. Validation loss plateaued and did not rise in either run, so there was no sign of overfitting.
 **Caveat:** `tools.py` and `conversations.jsonl` were not provided, so everything here was built on a synthetic stand-in; re-run on the real files.
 
 ## Results (frozen test split; n = 64, so one row = 1.6%; small differences are noise)
@@ -27,6 +27,8 @@
 | exact + near duplicates | 62 (5 pairs disagree on the call = label noise) | one kept per cluster |
 | PII in messages / summaries | 38 emails, 53 phones, 27 cards | masked, not dropped |
 | imbalance | 83% lookup_order | not rebalanced; stratified splits + per-tool metrics |
+
+**PII caveat.** Emails, phones and card-like numbers are masked in the clean data and all three splits (0 left when rescanned). The raw-trained model's file is deliberately left unmasked so it "sees the mess": it still contains 38 emails and 23 cards, so that model was trained on PII. Fine for a controlled comparison; in production the raw file should be masked too. I did not test whether it leaks them.
 
 Limit: the grounding check is regex based and can miss paraphrase errors; an LLM judge would be the next step.
 

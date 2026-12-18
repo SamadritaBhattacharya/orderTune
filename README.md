@@ -31,7 +31,7 @@ python eval.py --table                                                    # resu
 ## Files
 - `validate.py`: 8 checks, repair only deterministic things, drop the rest with a reason code, report funnel + decisions.
 - `train.py`: `build_prompt` (in `common.py`) is shared with `eval.py`; loss masked to tool call + reply; LoRA r=16 alpha=32 lr=2e-4,
-  3 epochs, **no settings changed from the brief** (only dropout 0.05 added); best checkpoint by validation loss;
+  3 epochs, **one setting changed from the brief: `lora_dropout=0.05` (the library default is 0)**; best checkpoint by validation loss;
   saves `run_info.json` (seed, versions, train-file sha256, config) and `log_history.json` next to the adapter.
 - `eval.py`: valid call / tool / argument / grounded-reply rates, overall and per tool, greedy decoding, live tool results.
 - `test_checks.py`: hand-made good/bad examples for the grounding, schema and PII checkers (`python test_checks.py`).
@@ -39,5 +39,9 @@ python eval.py --table                                                    # resu
 - The raw model trains on `data/raw_train.jsonl` (unvalidated rows, minus val/test ids and their near-duplicates) so the comparison is fair.
 
 ## Verified so far
-`validate.py` ran on the stand-in data; the chat template + loss mask were checked with the real Qwen tokenizer; `eval.py` scoring was
-checked with a perfect and a broken fake model. **`train.py` and the model parts of `eval.py` have not been run (no GPU here).**
+Everything above was run end to end on a Colab T4 (Qwen2.5-3B, transformers 5.x, seed 42) on the stand-in data.
+- `validate.py` passes (exit 0); `test_checks.py` passes; the chat template and loss mask were checked with the real Qwen tokenizer.
+- Baseline on validation (n = 64, JSON not kept): valid / tool 92.2%, arg 92.2%, grounded 75.0%.
+- Test-split results for baseline / raw / clean: `results/*.json` (summary) and `results/*_rows.jsonl` (per row); table in `WRITEUP.md`.
+- Trained adapters: `adapters/raw` and `adapters/clean` (about 30 MB each), each with `run_info.json` (seed, versions, train-file sha256, config) and `log_history.json`. Training checkpoints are not kept.
+- The numbers come from stand-in data, so re-run on the real files before relying on them.

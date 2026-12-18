@@ -1,0 +1,28 @@
+{
+ "name": "raw",
+ "data": "data/test.jsonl",
+ "adapter": "/content/drive/MyDrive/orderTune/adapters/raw",
+ "overall": {
+  "n": 64,
+  "valid": 1.0,
+  "tool_ok": 1.0,
+  "arg_ok": 1.0,
+  "grounded": 1.0
+ },
+ "per_tool": {
+  "lookup_order": {
+   "n": 54,
+   "valid": 1.0,
+   "tool_ok": 1.0,
+   "arg_ok": 1.0,
+   "grounded": 1.0
+  },
+  "create_ticket": {
+   "n": 10,
+   "valid": 1.0,
+   "tool_ok": 1.0,
+   "arg_ok": 1.0,
+   "grounded": 1.0
+  }
+ }
+}
